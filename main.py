@@ -26,13 +26,29 @@ def main():
     )
 
     cap = cv2.VideoCapture(0)
+
+    # --- PEGA ESTAS 3 LÍNEAS AQUÍ ---
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(cv2.CAP_PROP_FPS, 60)
+    # --------------------------------
     
+    # Temporizadores
     tiempo_ultimo_cast = 0
     cooldown_poder = 0.8
     
+    tiempo_ultimo_giro = 0
+    cooldown_giro = 0.25 # <-- Ajusta este valor: Más alto = gira más lento (menos ticks)
+    
+    # Estados
     movimiento_actual = "quieto"
     camara_estado_actual = "centro"
     click_derecho_activo = False
+
+    # Configuración para que la ventana de la cámara siempre esté por encima del juego
+    nombre_ventana = "Simulador Inmersivo - WoW"
+    cv2.namedWindow(nombre_ventana, cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty(nombre_ventana, cv2.WND_PROP_TOPMOST, 1)
 
     with HandLandmarker.create_from_options(opciones) as landmarker:
         while cap.isOpened():
@@ -64,28 +80,43 @@ def main():
                     pydirectinput.press(tecla)
                     tiempo_ultimo_cast = tiempo_actual
 
+           # ==========================================
+            # 2. MOVIMIENTO CON GIRO POR TICKS Y AVANCE (Mano Izquierda)
             # ==========================================
-            # 2. MOVIMIENTO CON GIRO EN SECO (Mano Izquierda)
-            # ==========================================
+            
+            # Verificamos si hay un cambio en la postura de manejo
             if movimiento_gesto != movimiento_actual:
-                # Limpiamos todas las teclas de movimiento antes de aplicar el nuevo estado
-                pydirectinput.keyUp('w')
+                # Limpiamos A y D por seguridad (aunque sean ticks)
                 pydirectinput.keyUp('a')
                 pydirectinput.keyUp('d')
 
-                if movimiento_gesto == "volante_recto":
-                    print("[MOV] Avanzando recto (W)")
+                # Comprobamos si el nuevo gesto requiere caminar hacia adelante
+                debe_avanzar = movimiento_gesto in ["volante_recto", "girar_seco_izq", "girar_seco_der"]
+                estaba_avanzando = movimiento_actual in ["volante_recto", "girar_seco_izq", "girar_seco_der"]
+
+                # Si debemos avanzar y no lo estábamos haciendo, presionamos W
+                if debe_avanzar and not estaba_avanzando:
+                    print("[MOV] Acelerando continuo (W presionado)")
                     pydirectinput.keyDown('w')
-                elif movimiento_gesto == "girar_seco_izq":
-                    print("[MOV] Girando en seco a la Izquierda (A)")
-                    pydirectinput.keyDown('a') # Ya no se mezcla con W
-                elif movimiento_gesto == "girar_seco_der":
-                    print("[MOV] Girando en seco a la Derecha (D)")
-                    pydirectinput.keyDown('d') # Ya no se mezcla con W
-                elif movimiento_gesto == "quieto":
-                    print("[MOV] Detenido")
+                # Si debemos detenernos pero estábamos avanzando, soltamos W
+                elif not debe_avanzar and estaba_avanzando:
+                    print("[MOV] Detenido (W suelto)")
+                    pydirectinput.keyUp('w')
 
                 movimiento_actual = movimiento_gesto
+
+            # Lógica de Ticks repetitivos para los giros laterales (suaves)
+            if movimiento_gesto in ["girar_seco_izq", "girar_seco_der"]:
+                tiempo_actual = time.time()
+                if tiempo_actual - tiempo_ultimo_giro > cooldown_giro:
+                    if movimiento_gesto == "girar_seco_izq":
+                        print("[MOV] Tick de giro: Izquierda (A)")
+                        pydirectinput.press('a')
+                    elif movimiento_gesto == "girar_seco_der":
+                        print("[MOV] Tick de giro: Derecha (D)")
+                        pydirectinput.press('d')
+                    
+                    tiempo_ultimo_giro = tiempo_actual
 
             # ==========================================
             # 3. CONTROL DE CÁMARA VERTICAL (Mano Izquierda)
@@ -109,7 +140,7 @@ def main():
             cv2.putText(frame, f"CAMARA: {camara_vertical}", (30, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 0, 255), 2)
             
             dibujar_esqueleto(frame, resultados)
-            cv2.imshow("Simulador Inmersivo - WoW", frame)
+            cv2.imshow(nombre_ventana, frame)
             
             if cv2.waitKey(1) & 0xFF == ord('q'): 
                 break
