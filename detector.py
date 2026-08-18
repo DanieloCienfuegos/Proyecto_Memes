@@ -6,7 +6,7 @@ def calcular_distancia(p1, p2):
 
 def obtener_gestos(resultados: Any) -> tuple:
     """
-    Mano derecha (poderes 1-5) y Mano izquierda (Volante con giros en seco + Cámara vertical).
+    Mano derecha (poderes 1-5) y Mano izquierda (Volante W + Pivotar en seco + Cámara).
     """
     poder_gesto = "neutro"
     movimiento_gesto = "quieto"
@@ -36,15 +36,16 @@ def obtener_gestos(resultados: Any) -> tuple:
                 poder_gesto = "victoria"
             elif not any(dedos_estirados):
                 poder_gesto = "puno_cerrado"
-            elif indice and medio and anular and not menique:
-                poder_gesto = "tres_dedos"
+            # Actualizado a la seña de "Teléfono" para la tecla 4 (Pulgar y Meñique)
+            elif not indice and not medio and not anular and menique:
+                poder_gesto = "telefono"
             else:
                 dist_ok = calcular_distancia(hand_landmarks[4], hand_landmarks[8])
                 if dist_ok < 0.04 and medio and anular:
                     poder_gesto = "gesto_ok"
 
         # ==========================================
-        # MANO IZQUIERDA (Volante de Giro en Seco + Cámara)
+        # MANO IZQUIERDA (Modo Conducción y Modo Pivote)
         # ==========================================
         else:
             dedos_estirados_izq = [
@@ -55,26 +56,40 @@ def obtener_gestos(resultados: Any) -> tuple:
             ]
             
             puño_volante = not any(dedos_estirados_izq)
+            mano_abierta = all(dedos_estirados_izq)
             
+            pos_x = hand_landmarks[9].x
+            pos_y = hand_landmarks[9].y
+            
+            # --- MODO 1: PUÑO CERRADO (Avanzar W + Dirección + Cámara) ---
             if puño_volante:
-                pos_x = hand_landmarks[9].x
-                pos_y = hand_landmarks[9].y
-                
-                # 1. Lógica del Volante (Giro en su propio eje sin W combinada)
                 if pos_x < 0.18:
-                    movimiento_gesto = "girar_seco_izq" # Solo A
+                    movimiento_gesto = "volante_izquierda" # Avanza y gira izq
                 elif pos_x > 0.32:
-                    movimiento_gesto = "girar_seco_der" # Solo D
+                    movimiento_gesto = "volante_derecha"   # Avanza y gira der
                 else:
-                    movimiento_gesto = "volante_recto"   # Solo W
+                    movimiento_gesto = "volante_recto"     # Solo avanza recto
 
-                # 2. Lógica de la Cámara (Vertical)
+                # La cámara solo se mueve si tienes el puño cerrado
                 if pos_y < 0.35:
                     camara_vertical = "mirar_abajo"
                 elif pos_y > 0.65:
                     camara_vertical = "mirar_arriba"
                 else:
                     camara_vertical = "centro"
+                    
+            # --- MODO 2: MANO ABIERTA (Solo Girar en seco A o D sin W) ---
+            elif mano_abierta:
+                if pos_x < 0.18:
+                    movimiento_gesto = "girar_seco_izq"    # Solo A
+                elif pos_x > 0.32:
+                    movimiento_gesto = "girar_seco_der"    # Solo D
+                else:
+                    movimiento_gesto = "quieto"            # Mano abierta al centro = Detenido
+
+                camara_vertical = "centro" # Evitamos mover la cámara mientras giramos en seco
+            
+            # --- MODO 3: CUALQUIER OTRO GESTO (Seguridad) ---
             else:
                 movimiento_gesto = "quieto"
                 camara_vertical = "centro"

@@ -14,7 +14,7 @@ TECLAS_PODERES = {
     "mano_abierta": "1",
     "victoria": "2",
     "puno_cerrado": "3",
-    "tres_dedos": "4",
+    "telefono": "4",
     "gesto_ok": "5"
 }
 
@@ -27,7 +27,7 @@ def main():
 
     cap = cv2.VideoCapture(0)
 
-    # --- PEGA ESTAS 3 LÍNEAS AQUÍ ---
+    # --- Configuración de la cámara ---
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     cap.set(cv2.CAP_PROP_FPS, 60)
@@ -42,7 +42,6 @@ def main():
     
     # Estados
     movimiento_actual = "quieto"
-    camara_estado_actual = "centro"
     click_derecho_activo = False
 
     # Configuración para que la ventana de la cámara siempre esté por encima del juego
@@ -80,40 +79,38 @@ def main():
                     pydirectinput.press(tecla)
                     tiempo_ultimo_cast = tiempo_actual
 
-           # ==========================================
+            # ==========================================
             # 2. MOVIMIENTO CON GIRO POR TICKS Y AVANCE (Mano Izquierda)
             # ==========================================
-            
-            # Verificamos si hay un cambio en la postura de manejo
             if movimiento_gesto != movimiento_actual:
-                # Limpiamos A y D por seguridad (aunque sean ticks)
+                # Limpiamos A y D por seguridad (ya que ahora se controlan estrictamente por ticks)
                 pydirectinput.keyUp('a')
                 pydirectinput.keyUp('d')
 
-                # Comprobamos si el nuevo gesto requiere caminar hacia adelante
-                debe_avanzar = movimiento_gesto in ["volante_recto", "girar_seco_izq", "girar_seco_der"]
-                estaba_avanzando = movimiento_actual in ["volante_recto", "girar_seco_izq", "girar_seco_der"]
+                # Comprobamos si el nuevo gesto es del MODO PUÑO (requiere caminar hacia adelante de continuo)
+                debe_avanzar = movimiento_gesto in ["volante_recto", "volante_izquierda", "volante_derecha"]
+                estaba_avanzando = movimiento_actual in ["volante_recto", "volante_izquierda", "volante_derecha"]
 
-                # Si debemos avanzar y no lo estábamos haciendo, presionamos W
+                # Si entramos a modo conducción y no avanzábamos, pisamos W
                 if debe_avanzar and not estaba_avanzando:
                     print("[MOV] Acelerando continuo (W presionado)")
                     pydirectinput.keyDown('w')
-                # Si debemos detenernos pero estábamos avanzando, soltamos W
+                # Si salimos del modo conducción (a quieto o a girar en seco), soltamos W inmediatamente
                 elif not debe_avanzar and estaba_avanzando:
-                    print("[MOV] Detenido (W suelto)")
+                    print("[MOV] Detenido / Pivotando (W suelto)")
                     pydirectinput.keyUp('w')
 
                 movimiento_actual = movimiento_gesto
 
-            # Lógica de Ticks repetitivos para los giros laterales (suaves)
-            if movimiento_gesto in ["girar_seco_izq", "girar_seco_der"]:
+            # Lógica unificada de Ticks repetitivos para TODOS los giros laterales (Evita patinar en ambos modos)
+            if movimiento_gesto in ["volante_izquierda", "volante_derecha", "girar_seco_izq", "girar_seco_der"]:
                 tiempo_actual = time.time()
                 if tiempo_actual - tiempo_ultimo_giro > cooldown_giro:
-                    if movimiento_gesto == "girar_seco_izq":
-                        print("[MOV] Tick de giro: Izquierda (A)")
+                    if movimiento_gesto in ["volante_izquierda", "girar_seco_izq"]:
+                        print(f"[MOV] Tick de giro: Izquierda (A) [{movimiento_gesto}]")
                         pydirectinput.press('a')
-                    elif movimiento_gesto == "girar_seco_der":
-                        print("[MOV] Tick de giro: Derecha (D)")
+                    elif movimiento_gesto in ["volante_derecha", "girar_seco_der"]:
+                        print(f"[MOV] Tick de giro: Derecha (D) [{movimiento_gesto}]")
                         pydirectinput.press('d')
                     
                     tiempo_ultimo_giro = tiempo_actual
