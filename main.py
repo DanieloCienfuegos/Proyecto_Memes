@@ -76,7 +76,7 @@ def main():
                     tiempo_ultimo_cast = tiempo_actual
 
             # ==========================================
-            # 2. MOVIMIENTO E INTERACCIÓN (Mano Izquierda)
+            # 2. MOVIMIENTO Y DEFENSA (Mano Izquierda)
             # ==========================================
             if movimiento_gesto != movimiento_actual:
                 pydirectinput.keyUp('a')
@@ -92,10 +92,13 @@ def main():
                     print("[MOV] W Soltado")
                     pydirectinput.keyUp('w')
 
-                # NUEVO: Acción de interacción (E)
+                # Acciones de un solo toque en la mano izquierda
                 if movimiento_gesto == "interactuar_e":
                     print("[ACCIÓN IZQ] Gesto OK detectado -> Pulsando 'E'")
                     pydirectinput.press('e')
+                elif movimiento_gesto == "cubo_hielo_f":
+                    print("[DEFENSA IZQ] Gesto 3 detectado -> Pulsando 'F' (Cubo de Hielo)")
+                    pydirectinput.press('f')
 
                 movimiento_actual = movimiento_gesto
 

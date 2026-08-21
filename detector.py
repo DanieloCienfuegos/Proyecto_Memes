@@ -6,7 +6,7 @@ def calcular_distancia(p1, p2):
 
 def obtener_gestos(resultados: Any) -> tuple:
     """
-    Mano derecha (poderes 1-5 + Burst + Target) y Mano izquierda (Volante + Pivote + Tecla E).
+    Mano derecha (poderes 1-5 + Burst + Target) y Mano izquierda (Volante + Pivote + Teclas E y F).
     """
     poder_gesto = "neutro"
     movimiento_gesto = "quieto"
@@ -48,7 +48,7 @@ def obtener_gestos(resultados: Any) -> tuple:
                     poder_gesto = "gesto_ok"
 
         # ==========================================
-        # MANO IZQUIERDA (Volante, Pivote y Tecla E)
+        # MANO IZQUIERDA (Volante, Pivote, E y F)
         # ==========================================
         else:
             dedos_estirados_izq = [
@@ -57,6 +57,7 @@ def obtener_gestos(resultados: Any) -> tuple:
                 hand_landmarks[16].y < hand_landmarks[14].y,
                 hand_landmarks[20].y < hand_landmarks[18].y
             ]
+            indice_i, medio_i, anular_i, menique_i = dedos_estirados_izq
             
             puño_volante = not any(dedos_estirados_izq)
             mano_abierta = all(dedos_estirados_izq)
@@ -64,16 +65,19 @@ def obtener_gestos(resultados: Any) -> tuple:
             pos_x = hand_landmarks[9].x
             pos_y = hand_landmarks[9].y
             
-            # Calculamos la distancia para el OK en la mano izquierda
             dist_ok_izq = calcular_distancia(hand_landmarks[4], hand_landmarks[8])
             
-            # --- MODO NUEVO: Gesto OK (Tecla E) ---
-            # Tiene prioridad. Verificamos que al menos el dedo medio esté estirado para no confundirlo con el puño.
-            if dist_ok_izq < 0.04 and dedos_estirados_izq[1]:
+            # --- MODO NUEVO 1: Gesto OK (Tecla E) ---
+            if dist_ok_izq < 0.04 and medio_i:
                 movimiento_gesto = "interactuar_e"
                 camara_vertical = "centro"
                 
-            # --- MODO 1: PUÑO CERRADO (Conducción) ---
+            # --- MODO NUEVO 2: Tres dedos (Tecla F - Cubo de Hielo) ---
+            elif indice_i and medio_i and anular_i and not menique_i:
+                movimiento_gesto = "cubo_hielo_f"
+                camara_vertical = "centro"
+                
+            # --- MODO 3: PUÑO CERRADO (Conducción) ---
             elif puño_volante:
                 if pos_x < 0.18:
                     movimiento_gesto = "volante_izquierda"
@@ -89,7 +93,7 @@ def obtener_gestos(resultados: Any) -> tuple:
                 else:
                     camara_vertical = "centro"
                     
-            # --- MODO 2: MANO ABIERTA (Pivote en seco) ---
+            # --- MODO 4: MANO ABIERTA (Pivote en seco) ---
             elif mano_abierta:
                 if pos_x < 0.18:
                     movimiento_gesto = "girar_seco_izq"
@@ -100,7 +104,7 @@ def obtener_gestos(resultados: Any) -> tuple:
 
                 camara_vertical = "centro"
             
-            # --- MODO 3: RELAJADO (Detenido) ---
+            # --- MODO 5: RELAJADO (Detenido) ---
             else:
                 movimiento_gesto = "quieto"
                 camara_vertical = "centro"
