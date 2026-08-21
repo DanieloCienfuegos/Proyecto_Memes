@@ -10,15 +10,14 @@ HandLandmarker = mp.tasks.vision.HandLandmarker
 HandLandmarkerOptions = mp.tasks.vision.HandLandmarkerOptions
 VisionRunningMode = mp.tasks.vision.RunningMode
 
-# Mapeo completo actualizado según tu nueva configuración de habilidades
 TECLAS_PODERES = {
     "mano_abierta": "1",
     "victoria": "2",
     "puno_cerrado": "3",
-    "gesto_ok": "4",       # <-- ¡Cambiado a Poder 4!
-    "dedo_medio": "5",     # <-- ¡Nuevo Poder 5!
-    "rock": "tab",         # Burst de daño
-    "apuntar": "0"         # Targetear enemigo cercano
+    "gesto_ok": "4",       
+    "dedo_medio": "5",     
+    "rock": "tab",         
+    "apuntar": "0"         
 }
 
 def main():
@@ -30,23 +29,19 @@ def main():
 
     cap = cv2.VideoCapture(0)
 
-    # Configuración de rendimiento de la cámara a 60 FPS
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     cap.set(cv2.CAP_PROP_FPS, 60)
     
-    # Temporizadores
     tiempo_ultimo_cast = 0
     cooldown_poder = 0.8
     
     tiempo_ultimo_giro = 0
-    cooldown_giro = 0.25 # Más alto = gira más lento (menos ticks)
+    cooldown_giro = 0.25 
     
-    # Estados actuales
     movimiento_actual = "quieto"
     click_derecho_activo = False
 
-    # Configuración para que la ventana de la cámara siempre esté por encima del juego
     nombre_ventana = "Simulador Inmersivo - WoW"
     cv2.namedWindow(nombre_ventana, cv2.WINDOW_NORMAL)
     cv2.setWindowProperty(nombre_ventana, cv2.WND_PROP_TOPMOST, 1)
@@ -60,9 +55,8 @@ def main():
             frame = cv2.flip(frame, 1)
             h, w, _ = frame.shape
             
-            # Líneas guía visuales en pantalla
             cv2.line(frame, (int(w * 0.5), 0), (int(w * 0.5), h), (255, 255, 0), 2)
-            cv2.putText(frame, "VOLANTE (IZQ)", (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 2)
+            cv2.putText(frame, "MOVIMIENTO (IZQ)", (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 0), 2)
             cv2.putText(frame, "COMBATE (DER)", (int(w * 0.55), 30), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
 
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
@@ -82,14 +76,12 @@ def main():
                     tiempo_ultimo_cast = tiempo_actual
 
             # ==========================================
-            # 2. MOVIMIENTO (Mano Izquierda)
+            # 2. MOVIMIENTO E INTERACCIÓN (Mano Izquierda)
             # ==========================================
             if movimiento_gesto != movimiento_actual:
-                # Limpiamos estados de giro al cambiar de postura por seguridad
                 pydirectinput.keyUp('a')
                 pydirectinput.keyUp('d')
 
-                # Comprobamos si el nuevo gesto requiere avanzar de continuo con W
                 debe_avanzar = movimiento_gesto in ["volante_recto", "volante_izquierda", "volante_derecha"]
                 estaba_avanzando = movimiento_actual in ["volante_recto", "volante_izquierda", "volante_derecha"]
 
@@ -100,9 +92,13 @@ def main():
                     print("[MOV] W Soltado")
                     pydirectinput.keyUp('w')
 
+                # NUEVO: Acción de interacción (E)
+                if movimiento_gesto == "interactuar_e":
+                    print("[ACCIÓN IZQ] Gesto OK detectado -> Pulsando 'E'")
+                    pydirectinput.press('e')
+
                 movimiento_actual = movimiento_gesto
 
-            # Ticks unificados para evitar que patine el volante o el pivote de mano abierta
             if movimiento_gesto in ["volante_izquierda", "volante_derecha", "girar_seco_izq", "girar_seco_der"]:
                 tiempo_actual = time.time()
                 if tiempo_actual - tiempo_ultimo_giro > cooldown_giro:
@@ -132,22 +128,16 @@ def main():
                     pydirectinput.mouseUp(button='right')
                     click_derecho_activo = False
 
-            # Textos en pantalla
             cv2.putText(frame, f"MANEJO: {movimiento_gesto}", (30, h - 50), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
             cv2.putText(frame, f"CAMARA: {camara_vertical}", (30, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 0, 255), 2)
             
             dibujar_esqueleto(frame, resultados)
             cv2.imshow(nombre_ventana, frame)
             
-            # --- CONDICIÓN DE SALIDA EXPLICITA CON 'Q' ---
-            # Verifica si la ventana de OpenCV tiene el foco y presionas la letra Q
             if cv2.waitKey(1) & 0xFF == ord('q'): 
                 print("\n[SISTEMA] Cerrando programa de forma segura...")
                 break
 
-    # ==========================================
-    # Cierre Seguro de Recursos (Liberación total)
-    # ==========================================
     if click_derecho_activo:
         pydirectinput.mouseUp(button='right')
     pydirectinput.keyUp('w')
